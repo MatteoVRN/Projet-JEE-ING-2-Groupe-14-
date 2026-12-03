@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moniteur des philosophes</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --card:#f1f1ee; --muted:#666; --think:#9aa0a6; --hungry:#e8a317; --eat:#2e9e5b; --bad:#c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1a; --fg:#eee; --card:#2a2a28; --muted:#aaa; } }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  #state { display: flex; gap: .75rem; flex-wrap: wrap; }
+  .card { background: var(--card); border-radius: 8px; padding: .75rem 1rem; min-width: 110px; border-left: 6px solid var(--think); }
+  .card.HUNGRY { border-color: var(--hungry); } .card.EATING { border-color: var(--eat); } .card.THINKING { border-color: var(--think); }
+  .card small { color: var(--muted); display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--card); }
+  #violations { font-weight: 600; } #violations.bad { color: var(--bad); }
+  .muted { color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Dîner des philosophes : moniteur</h1>
+<div id="violations">Violations : 0</div>
+
+<h2>État courant</h2>
+<div id="state"><span class="muted">En attente d'événements…</span></div>
+
+<h2>Dernières violations</h2>
+<p class="muted">Deux voisins (une fourchette en commun) dont les repas se sont chevauchés.
+En partie 1 il doit y en avoir : rien ne protège les fourchettes.</p>
+<ul id="violation-list"><li class="muted">Aucune</li></ul>
+
+<h2>Historique</h2>
+<p class="muted">30 derniers événements, triés par (horloge, id).</p>
+<table>
+  <thead><tr><th>Horloge</th><th>Philosophe</th><th>Événement</th><th>Heure</th></tr></thead>
+  <tbody id="events"></tbody>
+</table>
+
+<script>
+async function refresh() {
+  try {
+    const [state, events, violations] = await Promise.all([
+      fetch('/state').then(r => r.json()),
+      fetch('/events').then(r => r.json()),
+      fetch('/violations').then(r => r.json())
+    ]);
+
+    const v = document.getElementById('violations');
+    v.textContent = 'Violations : ' + violations.length;
+    v.className = violations.length > 0 ? 'bad' : '';
+
+    const list = document.getElementById('violation-list');
+    list.replaceChildren();
+    for (const x of violations.slice(-5).reverse()) {
+      const li = document.createElement('li');
+      const ms = new Date(x.to) - new Date(x.from);
+      li.textContent = 'P' + x.philosopher + ' et P' + x.neighbour + ' ont mangé ensemble pendant '
+        + ms + ' ms (à ' + new Date(x.from).toLocaleTimeString() + ')';
+      list.appendChild(li);
+    }
+    if (violations.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'muted';
+      li.textContent = 'Aucune';
+      list.appendChild(li);
+    }
+
+    const stateDiv = document.getElementById('state');
+    stateDiv.replaceChildren();
+    for (const [id, s] of Object.entries(state)) {
+      const card = document.createElement('div');
+      card.className = 'card ' + s;
+      card.textContent = 'P' + id;
+      const small = document.createElement('small');
+      small.textContent = s;
+      card.appendChild(small);
+      stateDiv.appendChild(card);
+    }
+
+    const tbody = document.getElementById('events');
+    tbody.replaceChildren();
+    for (const e of events.slice(-30)) {
+      const tr = document.createElement('tr');
+      for (const text of [e.clock, 'P' + e.philosopherId, e.type, new Date(e.wallTime).toLocaleTimeString()]) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  } catch (err) {
+    console.warn('moniteur injoignable', err);
+  }
+}
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
