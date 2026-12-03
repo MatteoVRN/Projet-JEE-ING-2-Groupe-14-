@@ -2,12 +2,14 @@ package projet.philosopher.events;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 import projet.common.PhilosopherEvent;
 
 @Component
+@ConditionalOnProperty(name = "philosopher.events", havingValue = "kafka", matchIfMissing = true)
 public class KafkaEventPublisher implements EventPublisher {
 
 	private static final Logger log = LoggerFactory.getLogger(KafkaEventPublisher.class);

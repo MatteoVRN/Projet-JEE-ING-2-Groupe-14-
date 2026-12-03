@@ -108,7 +108,7 @@ public class PhilosopherLoop implements ApplicationRunner {
 	}
 
 	@PreDestroy
-	void stop() throws InterruptedException {
+	public void stop() throws InterruptedException {
 		if (worker != null) {
 			worker.interrupt();
 			worker.join(Duration.ofSeconds(5));
