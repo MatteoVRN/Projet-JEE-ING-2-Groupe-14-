@@ -1,4 +1,5 @@
-# Infrastructure de developpement : Kafka (KRaft), Kafka UI et Eureka.
+# Infrastructure de developpement : Kafka (KRaft), Kafka UI, Eureka,
+# ZooKeeper (partie 3.4), Prometheus et Grafana (partie 6.4).
 # Les microservices (philosophes, moniteur...) se lancent depuis VS Code / java -jar.
 #
 # Prerequis pour eureka-server : construire le jar avant le premier lancement
@@ -10,6 +11,9 @@
 #   9094 -> Kafka (bootstrap-servers des services lances depuis VS Code : localhost:9094)
 #   8090 -> Kafka UI   (http://localhost:8090)
 #   8761 -> Eureka     (http://localhost:8761)
+#   2181 -> ZooKeeper  (profil zookeeper des philosophes)
+#   9090 -> Prometheus (http://localhost:9090)
+#   3000 -> Grafana    (http://localhost:3000, admin / admin)
 # Le port 8080 est laisse libre : c'est celui du philosophe 0.
 
 services:
@@ -74,3 +78,37 @@ services:
     volumes:
       - ./projet/eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar:/app/app.jar:ro
     command: ["java", "-jar", "/app/app.jar"]
+
+  # Partie 3.4 : verrous distribues (profil zookeeper des philosophes)
+  zookeeper:
+    image: zookeeper:3.9.3
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+
+  # Partie 6.4 : collecte des metriques /actuator/prometheus des services
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    # Les services tournent sur l'hote (VS Code / java -jar) : sous Linux,
+    # host.docker.internal n'existe pas par defaut, on le declare.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro

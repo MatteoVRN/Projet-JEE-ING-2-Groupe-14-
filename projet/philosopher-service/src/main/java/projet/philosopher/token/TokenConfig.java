@@ -2,6 +2,9 @@ package projet.philosopher.token;
 
 import java.util.concurrent.Executors;
 
+import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,6 +73,22 @@ public class TokenConfig {
 			public void release() {
 				tokens.release();
 			}
+		};
+	}
+
+	/** Metriques du protocole (partie 6.4) : retransmissions et jetons echanges. */
+	@Bean
+	MeterBinder tokenMetrics(TokenManager tokens, PeerMessenger messenger) {
+		return registry -> {
+			String id = String.valueOf(tokens.id());
+			FunctionCounter.builder("philosopher.token.retries", messenger, PeerMessenger::retries)
+					.description("Retransmissions de messages vers les pairs").tag("philosopher", id).register(registry);
+			FunctionCounter.builder("philosopher.token.sent", tokens, t -> t.state().tokensSent())
+					.description("Jetons cedes").tag("philosopher", id).register(registry);
+			FunctionCounter.builder("philosopher.token.duplicates", tokens, t -> t.state().duplicatesIgnored())
+					.description("Jetons recus en double et ignores").tag("philosopher", id).register(registry);
+			Gauge.builder("philosopher.token.held", tokens, t -> t.state().held().size())
+					.description("Jetons detenus").tag("philosopher", id).register(registry);
 		};
 	}
 

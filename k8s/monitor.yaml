@@ -1,0 +1,72 @@
+# Le moniteur : un Deployment (sans etat a conserver entre redemarrages,
+# il relit les evenements depuis Kafka) et un Service NodePort pour y acceder
+# depuis l'hote : http://<ip-du-noeud>:30070
+# (minikube : minikube service monitor -n diner)
+apiVersion: v1
+kind: Service
+metadata:
+  name: monitor
+  namespace: diner
+spec:
+  type: NodePort
+  selector:
+    app: monitor
+  ports:
+    - name: http
+      port: 8070
+      targetPort: 8070
+      nodePort: 30070
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monitor
+  namespace: diner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: monitor
+  template:
+    metadata:
+      labels:
+        app: monitor
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8070"
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: monitor
+          image: ghcr.io/matteovrn/monitor-service:latest
+          ports:
+            - name: http
+              containerPort: 8070
+          env:
+            - name: SERVER_PORT
+              value: "8070"
+            - name: MONITOR_PHILOSOPHER_COUNT
+              value: "5"
+            - name: EUREKA_CLIENT_ENABLED
+              value: "false"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: kafka:9092
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi

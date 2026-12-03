@@ -1,0 +1,7 @@
+# Tout le systeme dans son propre espace de noms :
+#   kubectl apply -f k8s/
+#   kubectl delete namespace diner
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: diner

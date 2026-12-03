@@ -1,0 +1,88 @@
+# Les 5 philosophes, protocole a jetons (partie 3.3).
+#
+# StatefulSet + Service headless : chaque pod a un nom STABLE
+# (philosopher-0 ... philosopher-4) et une entree DNS stable
+# (philosopher-0.philosopher.diner.svc). C'est exactement l'annuaire dont le
+# protocole a besoin : on remplace Eureka par cette liste fixe de pairs
+# (decouverte native de Kubernetes, voir docs/rapport.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: philosopher
+  namespace: diner
+spec:
+  clusterIP: None          # headless : un enregistrement DNS par pod
+  publishNotReadyAddresses: true
+  selector:
+    app: philosopher
+  ports:
+    - name: http
+      port: 8080
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: philosopher
+  namespace: diner
+spec:
+  serviceName: philosopher
+  replicas: 5
+  # Demarrer les 5 en meme temps (par defaut : un par un, chacun attendant
+  # que le precedent soit pret)
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: philosopher
+  template:
+    metadata:
+      labels:
+        app: philosopher
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: philosopher
+          image: ghcr.io/matteovrn/philosopher-service:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Numero du pod (0 a 4), fourni par Kubernetes 1.28+ dans ce label
+            - name: PHILOSOPHER_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['apps.kubernetes.io/pod-index']
+            - name: PHILOSOPHER_COUNT
+              value: "5"
+            - name: SERVER_PORT
+              value: "8080"
+            - name: SPRING_PROFILES_ACTIVE
+              value: token,json
+            - name: PHILOSOPHER_TOKEN_PEERS
+              value: >-
+                http://philosopher-0.philosopher:8080,http://philosopher-1.philosopher:8080,http://philosopher-2.philosopher:8080,http://philosopher-3.philosopher:8080,http://philosopher-4.philosopher:8080
+            - name: EUREKA_CLIENT_ENABLED
+              value: "false"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: kafka:9092
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
