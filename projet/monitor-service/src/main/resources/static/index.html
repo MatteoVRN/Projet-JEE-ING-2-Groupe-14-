@@ -7,24 +7,45 @@
 <style>
   :root { --bg:#fff; --fg:#1a1a1a; --card:#f1f1ee; --muted:#666; --think:#9aa0a6; --hungry:#e8a317; --eat:#2e9e5b; --bad:#c0392b; }
   @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1a; --fg:#eee; --card:#2a2a28; --muted:#aaa; } }
-  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
-  #state { display: flex; gap: .75rem; flex-wrap: wrap; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; }
   .card { background: var(--card); border-radius: 8px; padding: .75rem 1rem; min-width: 110px; border-left: 6px solid var(--think); }
   .card.HUNGRY { border-color: var(--hungry); } .card.EATING { border-color: var(--eat); } .card.THINKING { border-color: var(--think); }
+  .card.transit { border-color: var(--hungry); border-left-style: dashed; }
   .card small { color: var(--muted); display: block; }
   table { width: 100%; border-collapse: collapse; font-size: .9rem; }
   th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--card); }
-  #violations { font-weight: 600; } #violations.bad { color: var(--bad); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .status { font-weight: 600; } .status.bad { color: var(--bad); } .status.ok { color: var(--eat); }
   .muted { color: var(--muted); font-size: .85rem; }
+  button { font: inherit; padding: .3rem .8rem; border-radius: 6px; border: 1px solid var(--muted); background: var(--card); color: var(--fg); cursor: pointer; }
+  .scroll { overflow-x: auto; }
 </style>
 </head>
 <body>
 <h1>Dîner des philosophes : moniteur</h1>
-<div id="violations">Violations : 0</div>
+<p>
+  <span id="violations" class="status">Violations : 0</span> ·
+  <span id="duplicates" class="status">Jetons dupliqués : 0</span> ·
+  <button id="reset" type="button">Remettre à zéro</button>
+</p>
 
 <h2>État courant</h2>
-<div id="state"><span class="muted">En attente d'événements…</span></div>
+<div id="state" class="row"><span class="muted">En attente d'événements…</span></div>
+
+<h2>Jetons (protocole <code>token</code>)</h2>
+<p class="muted">Un jeton par fourchette, chacun chez un seul philosophe ou en transit. Vide hors profil token.</p>
+<div id="tokens" class="row"><span class="muted">Aucun événement de jeton</span></div>
+
+<h2>Équité</h2>
+<p class="muted">Repas et temps d'attente entre HUNGRY et EATING, par philosophe.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Philosophe</th><th class="num">Repas</th><th class="num">Attente moyenne</th><th class="num">Attente max</th></tr></thead>
+  <tbody id="stats"></tbody>
+</table>
+</div>
 
 <h2>Dernières violations</h2>
 <p class="muted">Deux voisins (une fourchette en commun) dont les repas se sont chevauchés.
@@ -33,23 +54,79 @@ En partie 1 il doit y en avoir : rien ne protège les fourchettes.</p>
 
 <h2>Historique</h2>
 <p class="muted">30 derniers événements, triés par (horloge, id).</p>
+<div class="scroll">
 <table>
   <thead><tr><th>Horloge</th><th>Philosophe</th><th>Événement</th><th>Heure</th></tr></thead>
   <tbody id="events"></tbody>
 </table>
+</div>
 
 <script>
+function cell(tr, text, cls) {
+  const td = document.createElement('td');
+  td.textContent = text;
+  if (cls) td.className = cls;
+  tr.appendChild(td);
+}
+
+function card(title, subtitle, cls) {
+  const c = document.createElement('div');
+  c.className = 'card ' + cls;
+  c.textContent = title;
+  const small = document.createElement('small');
+  small.textContent = subtitle;
+  c.appendChild(small);
+  return c;
+}
+
 async function refresh() {
   try {
-    const [state, events, violations] = await Promise.all([
+    const [state, events, violations, stats, tokens] = await Promise.all([
       fetch('/state').then(r => r.json()),
       fetch('/events').then(r => r.json()),
-      fetch('/violations').then(r => r.json())
+      fetch('/violations').then(r => r.json()),
+      fetch('/stats').then(r => r.json()),
+      fetch('/tokens').then(r => r.json())
     ]);
 
     const v = document.getElementById('violations');
     v.textContent = 'Violations : ' + violations.length;
-    v.className = violations.length > 0 ? 'bad' : '';
+    v.className = 'status ' + (violations.length > 0 ? 'bad' : 'ok');
+
+    const d = document.getElementById('duplicates');
+    d.textContent = 'Jetons dupliqués : ' + tokens.duplicates.length;
+    d.className = 'status ' + (tokens.duplicates.length > 0 ? 'bad' : 'ok');
+
+    const stateDiv = document.getElementById('state');
+    stateDiv.replaceChildren();
+    for (const [id, s] of Object.entries(state)) {
+      stateDiv.appendChild(card('P' + id, s, s));
+    }
+
+    const tokenDiv = document.getElementById('tokens');
+    tokenDiv.replaceChildren();
+    if (tokens.events > 0) {
+      for (const t of tokens.tokens) {
+        const where = t.inTransit ? 'P' + t.holder + ' → P' + t.transitTo : 'chez P' + t.holder;
+        tokenDiv.appendChild(card('F' + t.fork, where + ' (seq ' + t.seq + ')', t.inTransit ? 'transit' : 'EATING'));
+      }
+    } else {
+      const span = document.createElement('span');
+      span.className = 'muted';
+      span.textContent = 'Aucun événement de jeton';
+      tokenDiv.appendChild(span);
+    }
+
+    const statsBody = document.getElementById('stats');
+    statsBody.replaceChildren();
+    for (const s of stats) {
+      const tr = document.createElement('tr');
+      cell(tr, 'P' + s.philosopher);
+      cell(tr, s.meals, 'num');
+      cell(tr, Math.round(s.avgWaitMs) + ' ms', 'num');
+      cell(tr, s.maxWaitMs + ' ms', 'num');
+      statsBody.appendChild(tr);
+    }
 
     const list = document.getElementById('violation-list');
     list.replaceChildren();
@@ -67,26 +144,12 @@ async function refresh() {
       list.appendChild(li);
     }
 
-    const stateDiv = document.getElementById('state');
-    stateDiv.replaceChildren();
-    for (const [id, s] of Object.entries(state)) {
-      const card = document.createElement('div');
-      card.className = 'card ' + s;
-      card.textContent = 'P' + id;
-      const small = document.createElement('small');
-      small.textContent = s;
-      card.appendChild(small);
-      stateDiv.appendChild(card);
-    }
-
     const tbody = document.getElementById('events');
     tbody.replaceChildren();
     for (const e of events.slice(-30)) {
       const tr = document.createElement('tr');
       for (const text of [e.clock, 'P' + e.philosopherId, e.type, new Date(e.wallTime).toLocaleTimeString()]) {
-        const td = document.createElement('td');
-        td.textContent = text;
-        tr.appendChild(td);
+        cell(tr, text);
       }
       tbody.appendChild(tr);
     }
@@ -94,6 +157,12 @@ async function refresh() {
     console.warn('moniteur injoignable', err);
   }
 }
+
+document.getElementById('reset').addEventListener('click', async () => {
+  await fetch('/reset', { method: 'POST' });
+  refresh();
+});
+
 refresh();
 setInterval(refresh, 1000);
 </script>

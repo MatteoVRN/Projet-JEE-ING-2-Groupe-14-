@@ -123,6 +123,36 @@ class EventStoreTest {
 		assertThat(store.violations()).hasSize(1);
 	}
 
+	// ---------- equite (partie 4.5) ----------
+
+	@Test
+	void mesureLesRepasEtLesTempsDAttente() {
+		store.add(ev(1, EventType.HUNGRY, 1, 0));
+		store.add(ev(1, EventType.EATING, 2, 100));   // attente 100 ms
+		store.add(ev(1, EventType.DONE, 3, 150));
+		store.add(ev(1, EventType.HUNGRY, 4, 200));
+		store.add(ev(1, EventType.EATING, 5, 500));   // attente 300 ms
+		store.add(ev(1, EventType.DONE, 6, 550));
+
+		assertThat(store.stats()).singleElement().satisfies(s -> {
+			assertThat(s.philosopher()).isEqualTo(1);
+			assertThat(s.meals()).isEqualTo(2);
+			assertThat(s.avgWaitMs()).isEqualTo(200.0);
+			assertThat(s.maxWaitMs()).isEqualTo(300);
+		});
+	}
+
+	@Test
+	void resetOublieTout() {
+		meal(1, 0, 100);
+		meal(2, 50, 150);
+		store.reset();
+
+		assertThat(store.events()).isEmpty();
+		assertThat(store.violations()).isEmpty();
+		assertThat(store.stats()).isEmpty();
+	}
+
 	@Test
 	void ignoreUnDoneSansEating() {
 		// le moniteur a demarre pendant un repas : il n'a recu que le DONE

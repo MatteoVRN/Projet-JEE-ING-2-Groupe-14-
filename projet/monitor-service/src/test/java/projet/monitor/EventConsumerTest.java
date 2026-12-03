@@ -21,6 +21,7 @@ import org.springframework.kafka.test.utils.KafkaTestUtils;
 
 import projet.common.EventType;
 import projet.common.PhilosopherEvent;
+import projet.common.TokenEvent;
 
 /**
  * Test d'integration : un vrai broker Kafka (embarque dans le test, sans Docker)
@@ -32,7 +33,7 @@ import projet.common.PhilosopherEvent;
 		"spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
 		"eureka.client.enabled=false"
 })
-@EmbeddedKafka(partitions = 3, topics = PhilosopherEvent.TOPIC)
+@EmbeddedKafka(partitions = 3, topics = { PhilosopherEvent.TOPIC, TokenEvent.TOPIC })
 class EventConsumerTest {
 
 	@Autowired
@@ -40,6 +41,9 @@ class EventConsumerTest {
 
 	@Autowired
 	private EventStore store;
+
+	@Autowired
+	private TokenTracker tokens;
 
 	@Test
 	void leMoniteurRecoitEtDeserialiseLesEvenementsDesPhilosophes() {
@@ -69,5 +73,26 @@ class EventConsumerTest {
 	private static void send(KafkaProducer<String, PhilosopherEvent> producer, PhilosopherEvent event) {
 		// meme cle que KafkaEventPublisher : l'id du philosophe
 		producer.send(new ProducerRecord<>(PhilosopherEvent.TOPIC, String.valueOf(event.philosopherId()), event));
+	}
+
+	@Test
+	void leMoniteurSuitLesJetonsSurLeSecondTopic() {
+		Map<String, Object> props = KafkaTestUtils.producerProps(broker);
+		props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+		props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
+		props.put("spring.json.add.type.headers", false);
+
+		try (KafkaProducer<String, TokenEvent> producer = new KafkaProducer<>(props)) {
+			// meme cle que KafkaTokenEventPublisher : la fourchette
+			producer.send(new ProducerRecord<>(TokenEvent.TOPIC, "2",
+					new TokenEvent(2, TokenEvent.Type.SENT, 2, 1, 1, 5, Instant.now())));
+			producer.send(new ProducerRecord<>(TokenEvent.TOPIC, "2",
+					new TokenEvent(2, TokenEvent.Type.RECEIVED, 2, 1, 1, 7, Instant.now())));
+		}
+
+		await().atMost(Duration.ofSeconds(20)).until(() -> tokens.eventCount() >= 2);
+
+		assertThat(tokens.tokens().get(2).holder()).isEqualTo(1);
+		assertThat(tokens.duplicates()).isEmpty();
 	}
 }

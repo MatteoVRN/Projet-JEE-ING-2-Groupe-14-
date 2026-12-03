@@ -1,5 +1,6 @@
 package projet.monitor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -61,6 +62,18 @@ public class EventStore {
 
 	/** Début du repas en cours de chaque philosophe (EATING reçu, DONE pas encore). */
 	private final Map<Integer, Instant> eatingSince = new HashMap<>();
+	/** Début de la faim en cours (HUNGRY reçu, EATING pas encore). */
+	private final Map<Integer, Instant> hungrySince = new HashMap<>();
+	/** Équité (partie 4.5) : repas et temps d'attente HUNGRY -> EATING par philosophe. */
+	private final Map<Integer, long[]> waits = new TreeMap<>(); // {repas, attente totale ms, attente max ms}
+
+	/**
+	 * Statistiques d'équité d'un philosophe.
+	 * Les événements d'un même philosophe sont dans la même partition, donc
+	 * ordonnés : HUNGRY arrive toujours avant l'EATING correspondant.
+	 */
+	public record Stats(int philosopher, long meals, double avgWaitMs, long maxWaitMs) {
+	}
 	/** Derniers repas terminés de chaque philosophe. */
 	private final Map<Integer, Deque<Meal>> meals = new HashMap<>();
 
@@ -76,10 +89,38 @@ public class EventStore {
 		states.put(event.philosopherId(), event.type());
 
 		switch (event.type()) {
-			case EATING -> eatingSince.put(event.philosopherId(), event.wallTime());
+			case HUNGRY -> hungrySince.put(event.philosopherId(), event.wallTime());
+			case EATING -> {
+				eatingSince.put(event.philosopherId(), event.wallTime());
+				Instant hungry = hungrySince.remove(event.philosopherId());
+				if (hungry != null) {
+					long wait = Math.max(0, Duration.between(hungry, event.wallTime()).toMillis());
+					long[] s = waits.computeIfAbsent(event.philosopherId(), k -> new long[3]);
+					s[0]++;
+					s[1] += wait;
+					s[2] = Math.max(s[2], wait);
+				}
+			}
 			case DONE -> endMeal(event);
-			case HUNGRY -> { }
 		}
+	}
+
+	/** Repas, attente moyenne et maximale entre HUNGRY et EATING, par philosophe. */
+	public synchronized List<Stats> stats() {
+		List<Stats> out = new ArrayList<>();
+		waits.forEach((id, s) -> out.add(new Stats(id, s[0], s[0] == 0 ? 0 : (double) s[1] / s[0], s[2])));
+		return out;
+	}
+
+	/** Oublie tout (à appeler quand on relance les philosophes). */
+	public synchronized void reset() {
+		events.clear();
+		states.clear();
+		violations.clear();
+		eatingSince.clear();
+		hungrySince.clear();
+		meals.clear();
+		waits.clear();
 	}
 
 	private void endMeal(PhilosopherEvent done) {
