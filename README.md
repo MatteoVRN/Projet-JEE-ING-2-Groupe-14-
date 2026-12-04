@@ -5,6 +5,25 @@ Le problème du dîner des philosophes résolu de plusieurs façons, chacune dan
 - Spécification du protocole à jetons : [docs/protocole.md](docs/protocole.md)
 - Rapport (choix, tests, mesures, limites) : [docs/rapport.md](docs/rapport.md)
 
+## Lancement rapide
+
+- **Windows** : double-cliquer sur `lancer.bat`.
+- **Linux / macOS** : `./lancer.sh`.
+
+Un menu demande la partie à lancer (1 à 6). Le script fait ensuite tout le reste :
+- il construit les jars si besoin ;
+- il démarre l'infrastructure (Docker si disponible, sinon Eureka seul) ;
+- il lance le superviseur ou le moniteur selon la partie, puis les philosophes ;
+- il affiche les événements en direct.
+
+Entrée (Windows) ou Ctrl+C (Linux) arrête tout.
+
+Sans Docker, Kafka et le moniteur sont désactivés : les événements restent visibles dans le terminal. La partie ZooKeeper, elle, ne peut pas se lancer sans Docker.
+
+Options :
+- `lancer.bat -Part 5 -Count 3 -Rebuild`
+- `./lancer.sh 5 3`, ou `REBUILD=1 ./lancer.sh`
+
 ## Modules (`projet/`)
 
 | Module | Rôle | Port |
