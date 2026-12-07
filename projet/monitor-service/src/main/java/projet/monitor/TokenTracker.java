@@ -2,6 +2,7 @@ package projet.monitor;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -20,7 +21,14 @@ import projet.common.TokenEvent;
  * sequence, incremente a chaque transfert :
  * - le detenteur d'un jeton est celui qui a RECU le plus grand numero ;
  * - le jeton est "en transit" si un SENT porte un numero plus grand que le dernier RECEIVED ;
- * - deux RECEIVED avec le meme numero (ou un numero deja depasse) = jeton DUPLIQUE.
+ * - un meme (fourchette, seq) RECU DEUX FOIS = jeton DUPLIQUE.
+ *
+ * Attention : un numero plus petit que le maximum deja vu n'est PAS un doublon.
+ * Les RECEIVED d'une meme fourchette sont publies par des philosophes differents,
+ * de facon asynchrone : un envoi lent peut faire arriver seq=4 apres seq=5. Comparer
+ * au maximum deja vu comptait ces inversions comme des doublons (mesure reelle :
+ * 25 faux doublons pour 349 transferts, alors qu'aucun jeton n'avait ete duplique).
+ * On memorise donc les numeros deja vus, et seule une vraie repetition compte.
  *
  * Etat initial suppose : le jeton de la fourchette i chez le philosophe i, numero 0.
  */
@@ -38,6 +46,8 @@ public class TokenTracker {
 		long receivedSeq;
 		long sentSeq;
 		int sentTo = -1;
+		/** Numeros deja recus pour cette fourchette : seq -> premier destinataire. */
+		final Map<Long, Integer> seenReceived = new HashMap<>();
 	}
 
 	private final int count;
@@ -75,12 +85,16 @@ public class TokenTracker {
 				}
 			}
 			case RECEIVED -> {
-				if (e.seq() <= t.receivedSeq) {
-					duplicates.add(new Duplicate(e.forkId(), e.seq(), t.holder, e.to(), e.wallTime()));
-				} else {
+				Integer first = t.seenReceived.putIfAbsent(e.seq(), e.to());
+				if (first != null) {
+					// Ce numero a deja ete recu : le jeton existe en deux exemplaires.
+					duplicates.add(new Duplicate(e.forkId(), e.seq(), first, e.to(), e.wallTime()));
+				} else if (e.seq() > t.receivedSeq) {
 					t.receivedSeq = e.seq();
 					t.holder = e.to();
 				}
+				// Sinon : numero jamais vu mais inferieur au maximum, donc publie en retard.
+				// Le detenteur reste celui du plus grand numero : rien a faire.
 			}
 		}
 	}
