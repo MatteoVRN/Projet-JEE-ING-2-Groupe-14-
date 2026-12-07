@@ -1,8 +1,8 @@
 # Lance tout le projet en une commande : construction, infrastructure,
 # services et philosophes, puis affiche le diner en direct.
 # Windows : double-cliquer sur lancer.bat
-#           (ou : powershell -ExecutionPolicy Bypass -File lancer.ps1 -Part 5)
-# Options : -Part 1..6   partie a lancer (sinon un menu s'affiche)
+#           (ou : powershell -ExecutionPolicy Bypass -File lancer.ps1 -Part 1)
+# Options : -Part 1|2    partie a lancer (sinon un menu s'affiche)
 #           -Count 5     nombre de philosophes
 #           -Rebuild     force la reconstruction des jars
 # Arret   : touche Entree (ou fermer la fenetre).
@@ -113,19 +113,15 @@ function Show-Live {
 
 # ---------------------------------------------------------------- choix
 $parts = @{
-    "1" = @{ name = "Partie 1 - philosophes gates (aucune protection)"; profile = "";          registry = "" }
-    "2" = @{ name = "Partie 2 - superviseur naif (interblocage)";       profile = "naive";     registry = "naive" }
-    "3" = @{ name = "Partie 3.1 - demande atomique sans verrou";        profile = "pair";      registry = "naive" }
-    "4" = @{ name = "Partie 3.2 - section critique verrouillee";        profile = "pair";      registry = "locked" }
-    "5" = @{ name = "Partie 3.3 - protocole distribue par jetons";      profile = "token";     registry = "" }
-    "6" = @{ name = "Partie 3.4 - ZooKeeper";                            profile = "zookeeper"; registry = "" }
+    "1" = @{ name = "Partie 3.3 - protocole distribue par jetons"; profile = "token";     registry = "" }
+    "2" = @{ name = "Partie 3.4 - ZooKeeper";                      profile = "zookeeper"; registry = "" }
 }
 if ($Part -eq "") {
     Write-Host ""
     Write-Host "  Diner des philosophes - que lancer ?" -ForegroundColor Cyan
     foreach ($k in ($parts.Keys | Sort-Object)) { Write-Host "   $k. $($parts[$k].name)" }
     Write-Host ""
-    $Part = Read-Host "  Choix [1-6]"
+    $Part = Read-Host "  Choix [1-2]"
 }
 if (-not $parts.ContainsKey($Part)) { Write-Host "Choix invalide : $Part" -ForegroundColor Red; exit 1 }
 $cfg = $parts[$Part]
@@ -231,8 +227,6 @@ try {
     } else {
         Start-Process "http://localhost:8761"
     }
-    if ($Part -eq "2") { Write-Host "    Attendu : tot ou tard plus personne ne mange (interblocage), les lignes s'arretent." -ForegroundColor Yellow }
-    if ($Part -eq "1") { Write-Host "    Attendu : des voisins mangent en meme temps (violations visibles sur le moniteur)." -ForegroundColor Yellow }
     Write-Host ""
     Write-Host "    Evenements en direct (vert = mange, jaune = a faim). ENTREE pour tout arreter." -ForegroundColor Cyan
     Write-Host ""

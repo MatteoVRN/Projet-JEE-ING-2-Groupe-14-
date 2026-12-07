@@ -10,19 +10,28 @@ Le problème du dîner des philosophes résolu de plusieurs façons, chacune dan
 - **Windows** : double-cliquer sur `lancer.bat`.
 - **Linux / macOS** : `./lancer.sh`.
 
-Un menu demande la partie à lancer. Le script fait ensuite tout le reste :
+Un menu propose les deux solutions sans point central :
+
+| Choix | Partie | Profil |
+|---|---|---|
+| 1 | 3.3 — protocole distribué par jetons | `token` |
+| 2 | 3.4 — ZooKeeper | `zookeeper` |
+
+Le script fait ensuite tout le reste :
 - il construit les jars si besoin ;
 - il démarre l'infrastructure (Docker si disponible, sinon Eureka seul) ;
-- il lance le superviseur ou le moniteur selon la partie, puis les philosophes ;
+- il lance le moniteur, puis les philosophes ;
 - il affiche les événements en direct.
+
+Les parties 1 à 3.2 restent implémentées et testées, mais ne sont plus proposées par le script : on les lance à la main, comme décrit dans [Lancer chaque partie](#lancer-chaque-partie).
 
 Entrée (Windows) ou Ctrl+C (Linux) arrête tout.
 
 Sans Docker, Kafka et le moniteur sont désactivés : les événements restent visibles dans le terminal. La partie ZooKeeper, elle, ne peut pas se lancer sans Docker.
 
 Options :
-- `lancer.bat -Part 5 -Count 3 -Rebuild`
-- `./lancer.sh 5 3`, ou `REBUILD=1 ./lancer.sh`
+- `lancer.bat -Part 1 -Count 3 -Rebuild`
+- `./lancer.sh 1 3`, ou `REBUILD=1 ./lancer.sh`
 
 ## Modules (`projet/`)
 

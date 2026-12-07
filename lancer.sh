@@ -2,8 +2,8 @@
 # Lance tout le projet en une commande : construction, infrastructure,
 # services et philosophes, puis affiche le diner en direct.
 # Usage : ./lancer.sh                (menu)
-#         ./lancer.sh 5              (partie directement : 1..6)
-#         ./lancer.sh 5 3            (partie, nombre de philosophes)
+#         ./lancer.sh 1              (partie directement : 1 ou 2)
+#         ./lancer.sh 1 3            (partie, nombre de philosophes)
 #         REBUILD=1 ./lancer.sh      (force la reconstruction des jars)
 # Arret : Ctrl+C
 set -uo pipefail
@@ -61,23 +61,17 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # ------------------------------------------------------------------ choix
-NAMES=("" \
-  "Partie 1 - philosophes gates (aucune protection)" \
-  "Partie 2 - superviseur naif (interblocage)" \
-  "Partie 3.1 - demande atomique sans verrou" \
-  "Partie 3.2 - section critique verrouillee" \
-  "Partie 3.3 - protocole distribue par jetons" \
-  "Partie 3.4 - ZooKeeper")
-PROFILES=("" "" naive pair pair token zookeeper)
-REGISTRIES=("" "" naive naive locked "" "")
+NAMES=("" "Partie 3.3 - protocole distribue par jetons" "Partie 3.4 - ZooKeeper")
+PROFILES=("" token zookeeper)
+REGISTRIES=("" "" "")
 
 if [ -z "$PART" ]; then
   printf '\n  \033[36mDiner des philosophes - que lancer ?\033[0m\n'
-  for i in 1 2 3 4 5 6; do echo "   $i. ${NAMES[$i]}"; done
+  for i in 1 2; do echo "   $i. ${NAMES[$i]}"; done
   echo
-  read -rp "  Choix [1-6] : " PART
+  read -rp "  Choix [1-2] : " PART
 fi
-case "$PART" in 1|2|3|4|5|6) ;; *) trap - EXIT; fail "choix invalide : $PART" ;; esac
+case "$PART" in 1|2) ;; *) trap - EXIT; fail "choix invalide : $PART" ;; esac
 PROFILE="${PROFILES[$PART]}"
 REGISTRY="${REGISTRIES[$PART]}"
 echo "  -> ${NAMES[$PART]}, $COUNT philosophes"
@@ -161,8 +155,6 @@ if [ "$USE_DOCKER" = 1 ]; then
   echo "    Grafana     http://localhost:3000   (admin / admin)"
   command -v xdg-open >/dev/null && xdg-open http://localhost:8070 >/dev/null 2>&1 &
 fi
-[ "$PART" = 1 ] && echo "    Attendu : des voisins mangent en meme temps (violations visibles sur le moniteur)."
-[ "$PART" = 2 ] && echo "    Attendu : tot ou tard plus personne ne mange (interblocage), les lignes s'arretent."
 printf '\n    \033[36mEvenements en direct (vert = mange, jaune = a faim). Ctrl+C pour tout arreter.\033[0m\n\n'
 
 tail -q -n +1 -F "$LOGS"/philosopher-*.log 2>/dev/null \
