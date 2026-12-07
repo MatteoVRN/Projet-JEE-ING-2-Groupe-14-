@@ -2,7 +2,7 @@
 # Lance tout le projet en une commande : construction, infrastructure,
 # services et philosophes, puis affiche le diner en direct.
 # Usage : ./lancer.sh                (menu)
-#         ./lancer.sh 1              (partie directement : 1 ou 2)
+#         ./lancer.sh 1              (partie directement : 1 a 3)
 #         ./lancer.sh 1 3            (partie, nombre de philosophes)
 #         REBUILD=1 ./lancer.sh      (force la reconstruction des jars)
 # Arret : Ctrl+C
@@ -61,17 +61,19 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # ------------------------------------------------------------------ choix
-NAMES=("" "Partie 3.3 - protocole distribue par jetons" "Partie 3.4 - ZooKeeper")
-PROFILES=("" token zookeeper)
-REGISTRIES=("" "" "")
+NAMES=("" "Partie 1 - philosophes gates (aucune protection)" "Partie 3.3 - protocole distribue par jetons" "Partie 3.4 - ZooKeeper")
+PROFILES=("" "" token zookeeper)
+REGISTRIES=("" "" "" "")
+# Indice affiche au lancement, vide quand il n'y a rien de particulier a attendre
+HINTS=("" "Attendu : des voisins mangent en meme temps (violations visibles sur le moniteur)." "" "")
 
 if [ -z "$PART" ]; then
   printf '\n  \033[36mDiner des philosophes - que lancer ?\033[0m\n'
-  for i in 1 2; do echo "   $i. ${NAMES[$i]}"; done
+  for i in 1 2 3; do echo "   $i. ${NAMES[$i]}"; done
   echo
-  read -rp "  Choix [1-2] : " PART
+  read -rp "  Choix [1-3] : " PART
 fi
-case "$PART" in 1|2) ;; *) trap - EXIT; fail "choix invalide : $PART" ;; esac
+case "$PART" in 1|2|3) ;; *) trap - EXIT; fail "choix invalide : $PART" ;; esac
 PROFILE="${PROFILES[$PART]}"
 REGISTRY="${REGISTRIES[$PART]}"
 echo "  -> ${NAMES[$PART]}, $COUNT philosophes"
@@ -155,6 +157,7 @@ if [ "$USE_DOCKER" = 1 ]; then
   echo "    Grafana     http://localhost:3000   (admin / admin)"
   command -v xdg-open >/dev/null && xdg-open http://localhost:8070 >/dev/null 2>&1 &
 fi
+[ -n "${HINTS[$PART]}" ] && echo "    ${HINTS[$PART]}"
 printf '\n    \033[36mEvenements en direct (vert = mange, jaune = a faim). Ctrl+C pour tout arreter.\033[0m\n\n'
 
 tail -q -n +1 -F "$LOGS"/philosopher-*.log 2>/dev/null \

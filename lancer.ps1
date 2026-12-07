@@ -2,7 +2,7 @@
 # services et philosophes, puis affiche le diner en direct.
 # Windows : double-cliquer sur lancer.bat
 #           (ou : powershell -ExecutionPolicy Bypass -File lancer.ps1 -Part 1)
-# Options : -Part 1|2    partie a lancer (sinon un menu s'affiche)
+# Options : -Part 1..3   partie a lancer (sinon un menu s'affiche)
 #           -Count 5     nombre de philosophes
 #           -Rebuild     force la reconstruction des jars
 # Arret   : touche Entree (ou fermer la fenetre).
@@ -113,15 +113,19 @@ function Show-Live {
 
 # ---------------------------------------------------------------- choix
 $parts = @{
-    "1" = @{ name = "Partie 3.3 - protocole distribue par jetons"; profile = "token";     registry = "" }
-    "2" = @{ name = "Partie 3.4 - ZooKeeper";                      profile = "zookeeper"; registry = "" }
+    "1" = @{ name = "Partie 1 - philosophes gates (aucune protection)"; profile = "";          registry = "";
+             hint = "Attendu : des voisins mangent en meme temps (violations visibles sur le moniteur)." }
+    "2" = @{ name = "Partie 3.3 - protocole distribue par jetons";      profile = "token";     registry = "";
+             hint = "" }
+    "3" = @{ name = "Partie 3.4 - ZooKeeper";                           profile = "zookeeper"; registry = "";
+             hint = "" }
 }
 if ($Part -eq "") {
     Write-Host ""
     Write-Host "  Diner des philosophes - que lancer ?" -ForegroundColor Cyan
     foreach ($k in ($parts.Keys | Sort-Object)) { Write-Host "   $k. $($parts[$k].name)" }
     Write-Host ""
-    $Part = Read-Host "  Choix [1-2]"
+    $Part = Read-Host "  Choix [1-3]"
 }
 if (-not $parts.ContainsKey($Part)) { Write-Host "Choix invalide : $Part" -ForegroundColor Red; exit 1 }
 $cfg = $parts[$Part]
@@ -227,6 +231,9 @@ try {
     } else {
         Start-Process "http://localhost:8761"
     }
+    # L'indice depend du profil, pas du numero de menu : reordonner les parties
+    # ne peut pas le faire afficher pour la mauvaise.
+    if ($cfg.hint -ne "") { Write-Host "    $($cfg.hint)" -ForegroundColor Yellow }
     Write-Host ""
     Write-Host "    Evenements en direct (vert = mange, jaune = a faim). ENTREE pour tout arreter." -ForegroundColor Cyan
     Write-Host ""

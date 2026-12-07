@@ -10,12 +10,13 @@ Le problème du dîner des philosophes résolu de plusieurs façons, chacune dan
 - **Windows** : double-cliquer sur `lancer.bat`.
 - **Linux / macOS** : `./lancer.sh`.
 
-Un menu propose les deux solutions sans point central :
+Un menu propose la version sans protection, puis les deux solutions sans point central :
 
-| Choix | Partie | Profil |
-|---|---|---|
-| 1 | 3.3 — protocole distribué par jetons | `token` |
-| 2 | 3.4 — ZooKeeper | `zookeeper` |
+| Choix | Partie | Profil | Ce qu'on observe |
+|---|---|---|---|
+| 1 | 1 — philosophes gâtés | *(aucun)* | des **violations** : rien ne protège les fourchettes |
+| 2 | 3.3 — protocole distribué par jetons | `token` | aucune violation, aucun jeton dupliqué |
+| 3 | 3.4 — ZooKeeper | `zookeeper` | aucune violation |
 
 Le script fait ensuite tout le reste :
 - il construit les jars si besoin ;
@@ -23,7 +24,7 @@ Le script fait ensuite tout le reste :
 - il lance le moniteur, puis les philosophes ;
 - il affiche les événements en direct.
 
-Les parties 1 à 3.2 restent implémentées et testées, mais ne sont plus proposées par le script : on les lance à la main, comme décrit dans [Lancer chaque partie](#lancer-chaque-partie).
+Les parties 2 à 3.2 restent implémentées et testées, mais ne sont pas proposées par le script : on les lance à la main, comme décrit dans [Lancer chaque partie](#lancer-chaque-partie).
 
 Entrée (Windows) ou Ctrl+C (Linux) arrête tout.
 
