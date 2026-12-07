@@ -1,6 +1,6 @@
 # Projet-JEE-ING-2-Groupe-14 : Dîner des philosophes en microservices
 
-Le problème du dîner des philosophes résolu de plusieurs façons, chacune dans un microservice Spring Boot : sans protection, avec un superviseur naïf puis verrouillé, avec un protocole distribué par jetons et avec ZooKeeper.
+Le problème du dîner des philosophes résolu de plusieurs façons, chacune dans un microservice Spring Boot : avec un protocole distribué par jetons et avec ZooKeeper.
 
 - Spécification du protocole à jetons : [docs/protocole.md](docs/protocole.md)
 - Rapport (choix, tests, mesures, limites) : [docs/rapport.md](docs/rapport.md)
@@ -10,7 +10,7 @@ Le problème du dîner des philosophes résolu de plusieurs façons, chacune dan
 - **Windows** : double-cliquer sur `lancer.bat`.
 - **Linux / macOS** : `./lancer.sh`.
 
-Un menu demande la partie à lancer (1 à 6). Le script fait ensuite tout le reste :
+Un menu demande la partie à lancer. Le script fait ensuite tout le reste :
 - il construit les jars si besoin ;
 - il démarre l'infrastructure (Docker si disponible, sinon Eureka seul) ;
 - il lance le superviseur ou le moniteur selon la partie, puis les philosophes ;
